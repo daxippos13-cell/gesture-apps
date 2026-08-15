@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gesture Cat — Camera × Meme</title>
+<style>
+  :root{
+    --bg:#0d0f13; --win:#1c1f26; --win-bar:#2a2e37; --win-bar-2:#22252c;
+    --text:#e6e9ef; --muted:#8b93a3; --accent:#5b8cff; --ok:#31d158; --bad:#ff5f57;
+    --border:rgba(255,255,255,.09);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;
+    background:
+      radial-gradient(1200px 700px at 12% -10%, #1d2740 0%, transparent 60%),
+      radial-gradient(1000px 600px at 105% 110%, #3a1f3d 0%, transparent 55%), var(--bg);
+    color:var(--text);
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+    display:flex;flex-direction:column;align-items:center;padding:26px 18px 40px;gap:18px;
+  }
+  header{text-align:center}
+  header h1{margin:0 0 6px;font-size:22px;font-weight:650;letter-spacing:-.02em}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+  button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:9px 15px;cursor:pointer}
+  button:hover{filter:brightness(1.08)} button:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:#2a2f3a;color:#d6dce9}
+  .desktop{width:min(1180px,100%);display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media (max-width:900px){.desktop{grid-template-columns:1fr}}
+  .window{background:var(--win);border:1px solid var(--border);border-radius:12px;overflow:hidden;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column}
+  .titlebar{position:relative;height:38px;display:flex;align-items:center;padding:0 12px;gap:8px;
+    background:linear-gradient(180deg,var(--win-bar),var(--win-bar-2));border-bottom:1px solid rgba(0,0,0,.5);user-select:none}
+  .lights{display:flex;gap:8px;z-index:2}
+  .light{width:12px;height:12px;border-radius:50%}
+  .red{background:#ff5f57}.yellow{background:#febc2e}.green{background:#28c840}
+  .title{position:absolute;left:0;right:0;text-align:center;font-size:13px;font-weight:600;color:#c9cfdb}
+  .body{position:relative;aspect-ratio:4/3;background:#000;overflow:hidden}
+  #video,#overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #memeImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111;transition:opacity .15s}
+  #memeImg.pop{animation:pop .32s cubic-bezier(.2,1.5,.4,1)}
+  @keyframes pop{0%{transform:scale(.88);opacity:.35}60%{transform:scale(1.03)}100%{transform:scale(1);opacity:1}}
+  .emoji{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:min(26vw,180px);line-height:1;filter:drop-shadow(0 12px 26px rgba(0,0,0,.65));
+    opacity:0;transform:scale(.5) rotate(-8deg);transition:opacity .18s,transform .28s cubic-bezier(.2,1.4,.4,1);pointer-events:none}
+  .emoji.show{opacity:1;transform:scale(1) rotate(0)}
+  .meme-label{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;text-align:center;
+    background:linear-gradient(180deg,transparent,rgba(0,0,0,.78));font-weight:700;letter-spacing:.04em;
+    text-transform:uppercase;font-size:13px;color:#fff;text-shadow:0 2px 6px #000}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;
+    font-size:12px;color:var(--muted);border-top:1px solid var(--border);background:#181b21}
+  .dot{width:8px;height:8px;border-radius:50%;background:#5a616f;display:inline-block;margin-right:6px}
+  .dot.live{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+  .dot.err{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+  .pill{background:#252932;border:1px solid var(--border);border-radius:999px;padding:3px 10px;color:#cfd6e4;font-variant-numeric:tabular-nums}
+  .hint{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:12px;text-align:center;padding:22px;background:rgba(0,0,0,.78);font-size:13px;color:#dfe5f0}
+  .hint.hidden{display:none}
+  .legend{width:min(1180px,100%);display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px}
+  .card{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+  .card.active{border-color:var(--accent);background:rgba(91,140,255,.16)}
+  .card .thumb{width:44px;height:44px;object-fit:cover;border-radius:7px;flex:0 0 44px;background:#000}
+  .card .e{font-size:23px}.card .t{font-size:12px;color:#c3cad8}.card .t small{display:block;color:var(--muted);font-size:11px}
+  #log{width:min(1180px,100%);background:#0a0c10;border:1px solid var(--border);border-radius:10px;
+    padding:12px 14px;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#9aa4b6;max-height:190px;overflow:auto;white-space:pre-wrap}
+  #log b{color:#e6e9ef}.lg-ok{color:#31d158}.lg-err{color:#ff7b72}.lg-warn{color:#febc2e}
+  code{background:#000;padding:1px 5px;border-radius:4px;color:#9fb6ff}
+  a{color:#9fb6ff}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🐱 Gesture Cat</h1>
+  <p>MediaPipe Tasks Vision · fully self-hosted · works in Firefox &amp; Chrome</p>
+</header>
+
+<div class="controls">
+  <button id="startBtn" disabled>Loading model…</button>
+  <button id="stopBtn" class="ghost">■ Stop</button>
+  <button id="skelBtn" class="ghost">Skeleton: ON</button>
+  <a href="jjk.html" style="text-decoration:none"><button class="ghost" style="background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff">🟣 Jujutsu Kaisen</button></a>
+</div>
+
+<div class="desktop">
+  <section class="window">
+    <div class="titlebar">
+      <div class="lights"><i class="light red"></i><i class="light yellow"></i><i class="light green"></i></div>
+      <span class="title">Camera</span>
+    </div>
+    <div class="body">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+      <div class="hint" id="hint">
+        <div style="font-size:34px">📷</div>
+        <div id="hintText">Loading hand model…</div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span><i class="dot" id="camDot"></i><span id="camStatus">Idle</span></span>
+      <span class="pill" id="fingerPill">–</span> <span class="pill" id="fps">– fps</span>
+    </div>
+  </section>
+
+  <section class="window">
+    <div class="titlebar">
+      <div class="lights"><i class="light red"></i><i class="light yellow"></i><i class="light green"></i></div>
+      <span class="title">Meme</span>
+    </div>
+    <div class="body">
+      <img id="memeImg" src="cat.png" alt="cat"
+           onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'800\' height=\'600\'><rect width=\'800\' height=\'600\' fill=\'%23262a33\'/><text x=\'400\' y=\'340\' font-size=\'260\' text-anchor=\'middle\'>🐱</text></svg>')" />
+      <div class="emoji" id="emoji"></div>
+      <div class="meme-label" id="memeLabel">waiting…</div>
+    </div>
+    <div class="statusbar">
+      <span>Detected gesture</span>
+      <span class="pill" id="gestureName">none</span>
+    </div>
+  </section>
+</div>
+
+<div class="legend" id="legend"></div>
+<div id="log"></div>
+
+<script>
+/* Emscripten's WASM runtime probes for optional globals like `dbg`, `read`,
+   `print`, `printErr`, `quit`, `scriptArgs`. Any element with a matching id
+   becomes window.<id> in the browser, and MediaPipe then tries to CALL it —
+   which produced "dbg is not a function". Delete them defensively. */
+(function(){
+  for (const n of ["dbg","read","readbuffer","readAsync","print","printErr",
+                   "quit","scriptArgs","arguments_","thisProgram","wasmBinary"]) {
+    try {
+      if (n in window && !(typeof window[n] === "function")) delete window[n];
+      Object.defineProperty(window, n, {
+        get(){ return undefined; }, set(){}, configurable: true
+      });
+    } catch(e){}
+  }
+})();
+</script>
+<script type="module">
+/* ---------------- logging ---------------- */
+const logEl = document.getElementById("log");
+function log(msg, cls=""){
+  const t = new Date().toLocaleTimeString();
+  logEl.insertAdjacentHTML("beforeend", `<div><span style="color:#5a616f">${t}</span> <span class="${cls}">${msg}</span></div>`);
+  logEl.scrollTop = logEl.scrollHeight;
+  console.log(msg);
+}
+window.addEventListener("error", e => log("JS error: " + e.message, "lg-err"));
+window.addEventListener("unhandledrejection", e => log("Promise rejection: " + (e.reason?.message || e.reason), "lg-err"));
+
+log(`<b>Browser</b> ${navigator.userAgent.includes("Firefox") ? "Firefox" : navigator.userAgent.includes("Chrome") ? "Chrome" : "other"} · secure context: ${window.isSecureContext} · in iframe: ${window.self !== window.top}`);
+if(!window.isSecureContext) log("Not a secure context — getUserMedia will be blocked. Use https:// or localhost.", "lg-err");
+if(!navigator.mediaDevices?.getUserMedia) log("navigator.mediaDevices.getUserMedia is unavailable in this context.", "lg-err");
+
+/* ---------------- gesture table ---------------- */
+const GESTURES = {
+  none:  {emoji:"🐱", img:"memes/none.jpg",  label:"just a cat",   name:"none"},
+  fist:  {emoji:"👊", img:"memes/fist.gif",  label:"FIST BUMP",    name:"fist"},
+  shh:   {emoji:"🤫", img:"memes/shh.jpg",   label:"SHHHH…",       name:"shh"},
+  point: {emoji:"☝️", img:"memes/point.gif", label:"ONE MOMENT",   name:"point"},
+  middle:{emoji:"🖕", img:"memes/middle.jpg",label:"THE AUDACITY", name:"middle finger"},
+  shaka: {emoji:"🤙", img:"memes/shaka.jpg", label:"CALL ME 😛",   name:"shaka / call me"},
+  peace: {emoji:"✌️", img:"memes/peace.jpg", label:"PEACE",        name:"peace"},
+  palm:  {emoji:"🖐️", img:"memes/palm.jpg",  label:"HIGH FIVE",    name:"open palm"},
+  thumb: {emoji:"👍", img:"memes/thumb.jpg", label:"APPROVED",     name:"thumbs up"},
+  rock:  {emoji:"🤘", img:"memes/rock.gif",  label:"METAL CAT",    name:"rock on"},
+};
+const legendEl = document.getElementById("legend");
+["fist","shh","middle","shaka","point","peace","palm","thumb","rock","none"].forEach(k=>{
+  const g = GESTURES[k];
+  legendEl.insertAdjacentHTML("beforeend",
+    `<div class="card" data-key="${k}">
+       <img class="thumb" src="${g.img}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'e',textContent:'${g.emoji}'}))">
+       <span class="t">${g.label}<small>${g.name}</small></span></div>`);
+});
+
+/* ---------------- DOM ---------------- */
+const video=document.getElementById("video"), overlay=document.getElementById("overlay"),
+  ctx=overlay.getContext("2d"), emojiEl=document.getElementById("emoji"),
+  memeLabel=document.getElementById("memeLabel"), gestureName=document.getElementById("gestureName"),
+  camStatus=document.getElementById("camStatus"), camDot=document.getElementById("camDot"),
+  fpsEl=document.getElementById("fps"), dbgEl=document.getElementById("fingerPill"), hint=document.getElementById("hint"),
+  hintText=document.getElementById("hintText"), memeImg=document.getElementById("memeImg"),
+  startBtn=document.getElementById("startBtn"), stopBtn=document.getElementById("stopBtn"),
+  skelBtn=document.getElementById("skelBtn");
+
+let drawSkeleton=true;
+skelBtn.onclick=()=>{drawSkeleton=!drawSkeleton; skelBtn.textContent="Skeleton: "+(drawSkeleton?"ON":"OFF");};
+
+/* ---------------- load MediaPipe Tasks Vision ----------------
+   Tries the local self-hosted copy first; if the page was opened
+   straight from disk (file://) or the vendor folder is missing,
+   it automatically falls back to the jsDelivr CDN.              */
+const IS_FILE = location.protocol === "file:";
+/* On GitHub Pages the 26MB WASM/model binaries are NOT in the repo (they exceed
+   upload limits), so always use the official MediaPipe CDN when hosted there. */
+const IS_PAGES = /\.github\.io$/.test(location.hostname);
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL_CDN = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+
+if(IS_PAGES){
+  log("Hosted on GitHub Pages — loading MediaPipe from CDN.","lg-warn");
+}
+if(IS_FILE){
+  log("Page opened from file:// — local ES modules are blocked by Firefox, switching to the CDN. (Best: run the included start script instead.)", "lg-warn");
+}
+
+let HandLandmarker, FilesetResolver, landmarker=null, wasmBase, modelPath;
+
+async function loadBundle(){
+  if(!IS_FILE && !IS_PAGES){
+    try{
+      const m = await import("./vendor/vision_bundle.mjs");
+      log("vision_bundle.mjs loaded (local)", "lg-ok");
+      wasmBase = "./vendor/wasm"; modelPath = "./models/hand_landmarker.task";
+      return m;
+    }catch(e){
+      log("Local bundle unavailable (" + e.message + ") — falling back to CDN.", "lg-warn");
+    }
+  }
+  const m = await import(`${CDN}/vision_bundle.mjs`);
+  log("vision_bundle.mjs loaded (CDN)", "lg-ok");
+  wasmBase = `${CDN}/wasm`; modelPath = MODEL_CDN;
+  return m;
+}
+
+try{
+  ({HandLandmarker, FilesetResolver} = await loadBundle());
+}catch(e){
+  log("Failed to load the MediaPipe bundle: " + e.message, "lg-err");
+  hintText.innerHTML = "Could not load MediaPipe.<br>Check your internet connection, or serve the folder over http (see README).";
+  throw e;
+}
+
+let visionFileset = null;
+
+async function buildLandmarker(delegate){
+  return HandLandmarker.createFromOptions(visionFileset, {
+    baseOptions:{ modelAssetPath: modelPath, delegate },
+    runningMode:"VIDEO", numHands:1,
+    minHandDetectionConfidence:.5, minHandPresenceConfidence:.5, minTrackingConfidence:.5
+  });
+}
+
+let usingDelegate = "GPU";
+try{
+  hintText.textContent = "Loading WASM + hand model…";
+  visionFileset = await FilesetResolver.forVisionTasks(wasmBase);
+  log("WASM fileset ready", "lg-ok");
+
+  // On file:// Firefox blocks canvas readback, which makes the GPU path emit
+  // "index out of bounds" forever. Go straight to CPU there.
+  usingDelegate = IS_FILE ? "CPU" : "GPU";
+  try{
+    landmarker = await buildLandmarker(usingDelegate);
+  }catch(err){
+    log(`${usingDelegate} delegate failed (${err.message}), retrying on CPU…`, "lg-warn");
+    usingDelegate = "CPU";
+    landmarker = await buildLandmarker("CPU");
+  }
+  log(`HandLandmarker ready ✔ (${usingDelegate})`, "lg-ok");
+  startBtn.disabled = false;
+  startBtn.textContent = "▶ Start camera";
+  hintText.innerHTML = 'Click <b>Start camera</b> and allow webcam access.';
+}catch(e){
+  log("Model init failed: " + e.message, "lg-err");
+  hintText.textContent = "Model failed to load — see log below.";
+}
+
+/* ---- canvas readback probe ----------------------------------------
+   Firefox blocks getImageData on file:// (and with resistFingerprinting)
+   unless the user approves it. MediaPipe needs it, so we test it from
+   inside the Start click, which is a real user gesture and lets Firefox
+   show its "Allow to extract canvas data?" prompt.                     */
+function canvasReadableProbe(){
+  try{
+    const c = document.createElement("canvas");
+    c.width = c.height = 2;
+    const g = c.getContext("2d", {willReadFrequently:true});
+    g.fillStyle = "#ff8000"; g.fillRect(0,0,2,2);
+    const d = g.getImageData(0,0,2,2).data;
+    return d[0] > 200 && d[1] > 100 && d[2] < 60;
+  }catch(e){ return false; }
+}
+
+/* ---------------- geometry ---------------- */
+const d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0));
+const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const TIPS={thumb:4,index:8,middle:12,ring:16,pinky:20};
+const PIPS={thumb:2,index:6,middle:10,ring:14,pinky:18};
+
+/* Angle at joint b formed by a-b-c, in degrees (3D). */
+function angle(a,b,c){
+  const v1={x:a.x-b.x, y:a.y-b.y, z:(a.z||0)-(b.z||0)};
+  const v2={x:c.x-b.x, y:c.y-b.y, z:(c.z||0)-(b.z||0)};
+  const dot=v1.x*v2.x+v1.y*v2.y+v1.z*v2.z;
+  const m1=Math.hypot(v1.x,v1.y,v1.z), m2=Math.hypot(v2.x,v2.y,v2.z);
+  if(m1<1e-9||m2<1e-9) return 180;
+  return Math.acos(Math.max(-1,Math.min(1,dot/(m1*m2))))*180/Math.PI;
+}
+
+/* A finger is "extended" when its two knuckle joints are both fairly straight.
+   Angle-based, so it works no matter how the hand is rotated or tilted —
+   this is what makes the middle finger reliable. */
+const CHAIN = {
+  index: [0,5,6,7,8], middle:[0,9,10,11,12], ring:[0,13,14,15,16], pinky:[0,17,18,19,20]
+};
+function fingerStates(lm){
+  const s = {}, curl = {};
+  for(const f of ["index","middle","ring","pinky"]){
+    const [w,mcp,pip,dip,tip] = CHAIN[f];
+    const aPip = angle(lm[mcp], lm[pip], lm[dip]);   // straight ≈ 180
+    const aMcp = angle(lm[w],   lm[mcp], lm[pip]);
+    curl[f] = aPip;
+    s[f] = (aPip > 150 && aMcp > 130);               // clearly straight
+  }
+  // Thumb: straightness plus abduction away from the index MCP.
+  const aThumb = angle(lm[2], lm[3], lm[4]);
+  const scale  = Math.max(1e-6, d3(lm[0], lm[9]));
+  const spread = d3(lm[4], lm[5]) / scale;
+  s.thumb = aThumb > 150 && spread > 0.75;
+  curl.thumb = aThumb;
+  return {s, curl, scale};
+}
+
+let lastStates=null;
+function classify(lm){
+  const {s, curl, scale} = fingerStates(lm);
+  lastStates = s;
+  const up = ["thumb","index","middle","ring","pinky"].filter(f=>s[f]);
+  const n  = up.length;
+
+  /* ---- MIDDLE FINGER: checked FIRST and with its own tolerant rule. ----
+     People rarely curl the neighbours perfectly, and the thumb usually
+     sticks out sideways, so we ignore the thumb entirely and just require
+     the middle to be clearly straighter than both neighbours.            */
+  const mid = curl.middle, idx = curl.index, rng = curl.ring, pnk = curl.pinky;
+  if(mid > 150 && idx < 145 && rng < 145 && pnk < 150 &&
+     mid - idx > 22 && mid - rng > 22){
+    return "middle";
+  }
+
+  if(s.thumb && s.pinky && !s.index && !s.middle && !s.ring) return "shaka";
+  if(s.index && s.pinky && !s.middle && !s.ring)             return "rock";
+  if(n === 0)                                                return "fist";
+
+  if(n === 1){
+    if(s.middle) return "middle";
+    if(s.thumb)  return "thumb";
+    if(s.index){
+      // finger-to-lips: pointing up AND high in frame (near the face)
+      const pointingUp = (lm[5].y - lm[8].y)/scale > 0.55;
+      const high = lm[8].y < 0.45;
+      return (pointingUp && high) ? "shh" : "point";
+    }
+    if(s.pinky) return "rock";
+  }
+
+  if(n === 2 && s.index && s.middle)
+    return d2(lm[8], lm[12])/scale > 0.22 ? "peace" : "point";
+  if(n === 2 && s.thumb && s.index) return "point";
+
+  if(n >= 4) return "palm";
+  if(n === 3 && s.index && s.middle && s.ring) return "palm";
+
+  return "none";
+}
+
+/* ---------------- smoothing + render ---------------- */
+let candidate="none", count=0, current=null;
+function commit(g){
+  if(g===candidate) count++; else {candidate=g; count=1;}
+  if(count>=3 && g!==current){ current=g; render(g); }
+}
+/* preload every meme so switching is instant */
+const memeCache = {};
+for(const [k,g] of Object.entries(GESTURES)){
+  if(!g.img) continue;
+  const im = new Image();
+  im.onload  = ()=>{ memeCache[k] = true; };
+  im.onerror = ()=>{ memeCache[k] = false; log(`meme image missing: ${g.img} (using emoji)`, "lg-warn"); };
+  im.src = g.img;
+}
+
+function render(key){
+  const g = GESTURES[key] || GESTURES.none;
+  gestureName.textContent = g.name;
+  memeLabel.textContent = g.label;
+  document.querySelectorAll(".card").forEach(c=>c.classList.toggle("active", c.dataset.key===key));
+
+  // swap the meme picture
+  if(g.img && memeCache[key] !== false){
+    memeImg.src = g.img;
+    memeImg.style.opacity = "1";
+    emojiEl.classList.remove("show");          // picture carries the joke now
+  }else{
+    // fallback: no image available -> show the emoji big
+    emojiEl.textContent = g.emoji;
+    emojiEl.classList.remove("show"); void emojiEl.offsetWidth; emojiEl.classList.add("show");
+  }
+  // little pop animation on the frame
+  memeImg.classList.remove("pop"); void memeImg.offsetWidth; memeImg.classList.add("pop");
+}
+render("none");
+
+/* ---------------- skeleton drawing ---------------- */
+const CONNECTIONS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function draw(lms){
+  const w=overlay.width,h=overlay.height;
+  ctx.clearRect(0,0,w,h);
+  if(!drawSkeleton) return;
+  for(const lm of lms){
+    ctx.strokeStyle="#5b8cff"; ctx.lineWidth=Math.max(2,w/280); ctx.lineCap="round";
+    for(const [a,b] of CONNECTIONS){
+      ctx.beginPath(); ctx.moveTo(lm[a].x*w,lm[a].y*h); ctx.lineTo(lm[b].x*w,lm[b].y*h); ctx.stroke();
+    }
+    ctx.fillStyle="#31d158";
+    for(const p of lm){ ctx.beginPath(); ctx.arc(p.x*w,p.y*h,Math.max(3,w/200),0,6.2832); ctx.fill(); }
+  }
+}
+
+/* ---------------- camera loop ---------------- */
+let stream=null, running=false, lastVideoTime=-1, frames=0, lastT=performance.now();
+let errStreak = 0, okFrames = 0, recovering = false, ts = 0;
+
+async function start(){
+  if(!landmarker){ log("Model not ready yet.","lg-warn"); return; }
+  if(!navigator.mediaDevices?.getUserMedia){
+    camDot.className="dot err"; camStatus.textContent="Unsupported";
+    hintText.innerHTML="getUserMedia unavailable. Open this page directly over <code>https</code>.";
+    hint.classList.remove("hidden"); return;
+  }
+  // Probe canvas readback inside the click (a real user gesture), so Firefox
+  // can prompt instead of silently blocking MediaPipe's frame extraction.
+  if(!canvasReadableProbe()){
+    log("Canvas readback is blocked by Firefox — MediaPipe cannot read video frames.", "lg-err");
+    hint.classList.remove("hidden");
+    hintText.innerHTML =
+      "Firefox is blocking <b>canvas data extraction</b> on <code>file://</code>.<br><br>" +
+      "Fix: close this tab, double-click <b>START-WINDOWS.bat</b> in the gesture-cat folder, " +
+      "then open <code>http://localhost:8080/</code>.<br><br>" +
+      "(Or set <code>privacy.resistFingerprinting</code> to false in about:config.)";
+    camDot.className="dot err"; camStatus.textContent="Canvas blocked";
+    return;
+  }
+  errStreak = 0; okFrames = 0;
+
+  try{
+    camStatus.textContent="Requesting camera…"; log("Requesting getUserMedia…");
+    stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:720},facingMode:"user"},audio:false});
+    video.srcObject = stream;
+    await new Promise(r=>{ if(video.readyState>=2) r(); else video.onloadeddata=r; });
+    await video.play();
+    overlay.width = video.videoWidth || 960;
+    overlay.height = video.videoHeight || 720;
+    log(`Camera live at ${overlay.width}×${overlay.height}`, "lg-ok");
+    hint.classList.add("hidden"); camDot.className="dot live"; camStatus.textContent="Live";
+    running=true; requestAnimationFrame(loop);
+  }catch(err){
+    log(`getUserMedia failed: <b>${err.name}</b> — ${err.message}`, "lg-err");
+    camDot.className="dot err"; camStatus.textContent=err.name;
+    hint.classList.remove("hidden");
+    const tips = {
+      NotAllowedError:"Permission denied. In Firefox click the camera icon in the address bar → clear the block, then reload.",
+      NotFoundError:"No camera device found.",
+      NotReadableError:"Camera is in use by another app (Zoom, Meet, Photo Booth). Close it and retry.",
+      SecurityError:"Blocked by the browser — the page must be https or localhost.",
+      AbortError:"Camera could not start. Try reloading."
+    };
+    hintText.innerHTML = `<b>${err.name}</b><br>${tips[err.name] || err.message}`;
+  }
+}
+
+
+async function recoverToCPU(reason){
+  if(recovering || usingDelegate === "CPU") return false;
+  recovering = true;
+  log(`GPU inference is failing (${reason}). Rebuilding the model on CPU…`, "lg-warn");
+  try{
+    const old = landmarker; landmarker = null;
+    try{ old?.close(); }catch(_){}
+    landmarker = await buildLandmarker("CPU");
+    usingDelegate = "CPU"; errStreak = 0;
+    log("Recovered on CPU delegate ✔", "lg-ok");
+    recovering = false; return true;
+  }catch(e){
+    log("CPU rebuild failed: " + e.message, "lg-err");
+    recovering = false; return false;
+  }
+}
+
+function fatalDetect(msg){
+  running = false;
+  camDot.className = "dot err";
+  camStatus.textContent = "Inference blocked";
+  hint.classList.remove("hidden");
+  hintText.innerHTML = msg;
+}
+
+function loop(){
+  if(!running) return;
+  if(!recovering && landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime){
+    lastVideoTime = video.currentTime;
+    // strictly increasing timestamp — MediaPipe rejects repeats
+    ts = Math.max(ts + 1, Math.round(performance.now()));
+    try{
+      const res = landmarker.detectForVideo(video, ts);
+      const lms = res.landmarks || [];
+      draw(lms);
+      const g = lms.length ? classify(lms[0]) : "none";
+      commit(g);
+      if(lms.length && lastStates){
+        dbgEl.textContent = ["thumb","index","middle","ring","pinky"]
+          .map(f=>lastStates[f] ? f[0].toUpperCase() : "·").join("");
+      } else dbgEl.textContent = "no hand";
+      errStreak = 0;
+      if(++okFrames === 1) log("Inference running ✔", "lg-ok");
+    }catch(e){
+      errStreak++;
+      if(errStreak === 1) log("detect error: " + e.message, "lg-err");   // log once, not 100x
+      if(errStreak === 15){
+        recoverToCPU(e.message).then(ok=>{
+          if(!ok) fatalDetect(
+            "Hand detection can't read the video frames.<br><br>" +
+            "This is Firefox blocking canvas access on <code>file://</code>.<br>" +
+            "<b>Run START-WINDOWS.bat</b> and open <code>http://localhost:8080/</code> — it fixes this completely."
+          );
+        });
+      }
+    }
+    frames++;
+    const now = performance.now();
+    if(now-lastT > 500){
+      fpsEl.textContent = Math.round(frames*1000/(now-lastT)) + " fps";
+      frames = 0; lastT = now;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+function stop(){
+  running=false;
+  stream?.getTracks().forEach(t=>t.stop());
+  stream=null; video.srcObject=null;
+  ctx.clearRect(0,0,overlay.width,overlay.height);
+  camDot.className="dot"; camStatus.textContent="Camera off"; fpsEl.textContent="– fps";
+  candidate="none"; count=0; current=null; render("none");
+  hint.classList.remove("hidden"); hintText.innerHTML='Click <b>Start camera</b> to resume.';
+  log("Camera stopped");
+}
+
+startBtn.onclick = start;
+stopBtn.onclick  = stop;
+</script>
+</body>
+</html>
