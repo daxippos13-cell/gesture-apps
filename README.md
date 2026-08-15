@@ -2,7 +2,7 @@
 
 Real-time hand-gesture web apps that run **entirely in your browser**. No server, no uploads — the webcam feed and the AI model both stay on your device.
 
-**Live site:** `https://<your-username>.github.io/gesture-apps/`
+**Live site:** `**https://daxippos13-cell.github.io/gesture-apps/**`
 
 ## Apps
 
