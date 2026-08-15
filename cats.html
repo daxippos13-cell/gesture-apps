@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0d0f13"/>
 <link rel="icon" href="favicon.ico" sizes="any"/>
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
 <link rel="apple-touch-icon" href="apple-touch-icon.png"/>
@@ -33,6 +34,32 @@
   button.ghost{background:#2a2f3a;color:#d6dce9}
   .desktop{width:min(1180px,100%);display:grid;grid-template-columns:1fr 1fr;gap:20px}
   @media (max-width:900px){.desktop{grid-template-columns:1fr}}
+  /* ---------- mobile ---------- */
+  @media (max-width:820px){
+    body{padding:14px 10px 26px;gap:12px;-webkit-tap-highlight-color:transparent;
+         touch-action:manipulation;overscroll-behavior:none}
+    header h1{font-size:19px}
+    header p{font-size:12px}
+    .controls{gap:7px}
+    .controls button{padding:10px 13px;font-size:12px;min-height:42px}
+    .desktop{gap:12px}
+    .window{border-radius:10px}
+    .titlebar{height:32px}
+    .title{font-size:12px}
+    .statusbar{padding:7px 9px;font-size:11px;flex-wrap:wrap;gap:5px}
+    .legend{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
+    .card{padding:7px 9px}
+    .card img.thumb{width:34px;height:34px;flex-basis:34px}
+    .card .t{font-size:11px}
+    .card .t small{font-size:10px}
+    .meme-label{font-size:11.5px;padding:8px 10px}
+    #log{max-height:120px;font-size:11px}
+  }
+  @media (max-width:420px){
+    header h1{font-size:17px}
+    .legend{grid-template-columns:repeat(2,1fr)}
+    .controls button{font-size:11px;padding:9px 11px}
+  }
   .window{background:var(--win);border:1px solid var(--border);border-radius:12px;overflow:hidden;
     box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column}
   .titlebar{position:relative;height:38px;display:flex;align-items:center;padding:0 12px;gap:8px;
@@ -85,6 +112,7 @@
   <button id="startBtn" disabled>Loading model…</button>
   <button id="stopBtn" class="ghost">■ Stop</button>
   <button id="skelBtn" class="ghost">Skeleton: ON</button>
+  <button id="flipBtn" class="ghost" style="display:none">⟲ Flip cam</button>
   <a href="jjk.html" style="text-decoration:none"><button class="ghost" style="background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff">🟣 Jujutsu Kaisen</button></a>
 </div>
 
@@ -158,7 +186,10 @@ function log(msg, cls=""){
 window.addEventListener("error", e => log("JS error: " + e.message, "lg-err"));
 window.addEventListener("unhandledrejection", e => log("Promise rejection: " + (e.reason?.message || e.reason), "lg-err"));
 
-log(`<b>Browser</b> ${navigator.userAgent.includes("Firefox") ? "Firefox" : navigator.userAgent.includes("Chrome") ? "Chrome" : "other"} · secure context: ${window.isSecureContext} · in iframe: ${window.self !== window.top}`);
+const UA=navigator.userAgent;
+const BROWSER = /Firefox/.test(UA) ? "Firefox" : /Edg\//.test(UA) ? "Edge"
+              : /Chrome|Chromium|CriOS/.test(UA) ? "Chrome" : /Safari/.test(UA) ? "Safari" : "browser";
+log(`<b>${BROWSER}</b> · secure context: ${window.isSecureContext}`);
 if(!window.isSecureContext) log("Not a secure context — getUserMedia will be blocked. Use https:// or localhost.", "lg-err");
 if(!navigator.mediaDevices?.getUserMedia) log("navigator.mediaDevices.getUserMedia is unavailable in this context.", "lg-err");
 
@@ -192,10 +223,26 @@ const video=document.getElementById("video"), overlay=document.getElementById("o
   fpsEl=document.getElementById("fps"), dbgEl=document.getElementById("fingerPill"), hint=document.getElementById("hint"),
   hintText=document.getElementById("hintText"), memeImg=document.getElementById("memeImg"),
   startBtn=document.getElementById("startBtn"), stopBtn=document.getElementById("stopBtn"),
-  skelBtn=document.getElementById("skelBtn");
+  skelBtn=document.getElementById("skelBtn"), flipBtn=document.getElementById("flipBtn");
+
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent)
+               || (navigator.maxTouchPoints > 1 && Math.min(screen.width,screen.height) < 820);
+const IS_TOUCH  = navigator.maxTouchPoints > 0 || "ontouchstart" in window;
+let facingMode = "user";
 
 let drawSkeleton=true;
 skelBtn.onclick=()=>{drawSkeleton=!drawSkeleton; skelBtn.textContent="Skeleton: "+(drawSkeleton?"ON":"OFF");};
+
+if(IS_MOBILE || IS_TOUCH){
+  flipBtn.style.display="";
+  flipBtn.onclick=()=>{
+    facingMode = (facingMode==="user") ? "environment" : "user";
+    const m = facingMode==="user" ? "scaleX(-1)" : "none";
+    video.style.transform=m; overlay.style.transform=m;
+    log("camera: "+facingMode,"lg-warn");
+    if(running){ stop(); setTimeout(start,260); }
+  };
+}
 
 /* ---------------- load MediaPipe Tasks Vision ----------------
    Tries the local self-hosted copy first; if the page was opened
@@ -271,6 +318,7 @@ try{
   log(`HandLandmarker ready ✔ (${usingDelegate})`, "lg-ok");
   startBtn.disabled = false;
   startBtn.textContent = "▶ Start camera";
+  stopBtn.disabled = true;
   hintText.innerHTML = 'Click <b>Start camera</b> and allow webcam access.';
 }catch(e){
   log("Model init failed: " + e.message, "lg-err");
@@ -434,8 +482,16 @@ function draw(lms){
 let stream=null, running=false, lastVideoTime=-1, frames=0, lastT=performance.now();
 let errStreak = 0, okFrames = 0, recovering = false, ts = 0;
 
+let starting=false;
+function setBusy(on){
+  startBtn.disabled = on || running;
+  stopBtn.disabled  = !running;
+  startBtn.textContent = running ? "● Running" : (on ? "Starting…" : "▶ Start camera");
+}
 async function start(){
   if(!landmarker){ log("Model not ready yet.","lg-warn"); return; }
+  if(running || starting){ log("Camera already running.","lg-warn"); return; }
+  starting=true; setBusy(true);
   if(!navigator.mediaDevices?.getUserMedia){
     camDot.className="dot err"; camStatus.textContent="Unsupported";
     hintText.innerHTML="getUserMedia unavailable. Open this page directly over <code>https</code>.";
@@ -452,13 +508,15 @@ async function start(){
       "then open <code>http://localhost:8080/</code>.<br><br>" +
       "(Or set <code>privacy.resistFingerprinting</code> to false in about:config.)";
     camDot.className="dot err"; camStatus.textContent="Canvas blocked";
-    return;
+    starting=false; setBusy(false); return;
   }
   errStreak = 0; okFrames = 0;
 
   try{
     camStatus.textContent="Requesting camera…"; log("Requesting getUserMedia…");
-    stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:960},height:{ideal:720},facingMode:"user"},audio:false});
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ width:{ideal: IS_MOBILE?640:960}, height:{ideal: IS_MOBILE?480:720}, facingMode },
+      audio:false});
     video.srcObject = stream;
     await new Promise(r=>{ if(video.readyState>=2) r(); else video.onloadeddata=r; });
     await video.play();
@@ -466,7 +524,8 @@ async function start(){
     overlay.height = video.videoHeight || 720;
     log(`Camera live at ${overlay.width}×${overlay.height}`, "lg-ok");
     hint.classList.add("hidden"); camDot.className="dot live"; camStatus.textContent="Live";
-    running=true; requestAnimationFrame(loop);
+    running=true; starting=false; setBusy(false);
+    requestAnimationFrame(loop);
   }catch(err){
     log(`getUserMedia failed: <b>${err.name}</b> — ${err.message}`, "lg-err");
     camDot.className="dot err"; camStatus.textContent=err.name;
@@ -479,6 +538,7 @@ async function start(){
       AbortError:"Camera could not start. Try reloading."
     };
     hintText.innerHTML = `<b>${err.name}</b><br>${tips[err.name] || err.message}`;
+    starting=false; running=false; setBusy(false);
   }
 }
 
@@ -550,13 +610,15 @@ function loop(){
 }
 
 function stop(){
-  running=false;
+  if(!running && !stream){ log("Camera is not running.","lg-warn"); return; }
+  running=false; starting=false;
   stream?.getTracks().forEach(t=>t.stop());
   stream=null; video.srcObject=null;
   ctx.clearRect(0,0,overlay.width,overlay.height);
   camDot.className="dot"; camStatus.textContent="Camera off"; fpsEl.textContent="– fps";
   candidate="none"; count=0; current=null; render("none");
-  hint.classList.remove("hidden"); hintText.innerHTML='Click <b>Start camera</b> to resume.';
+  hint.classList.remove("hidden"); hintText.innerHTML='Press <b>Start camera</b> to resume.';
+  setBusy(false);
   log("Camera stopped");
 }
 
