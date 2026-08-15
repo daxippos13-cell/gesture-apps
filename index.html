@@ -4,6 +4,10 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="theme-color" content="#07060d"/>
+<link rel="icon" href="favicon.ico" sizes="any"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<link rel="manifest" href="site.webmanifest"/>
 <title>Gesture Apps — hand tracking in your browser</title>
 <style>
   *{box-sizing:border-box}
@@ -27,7 +31,13 @@
   a.card .ico{font-size:44px;line-height:1;margin-bottom:12px}
   a.card h2{margin:0 0 8px;font-size:19px}
   a.card p{margin:0;font-size:13px;color:#a49cbe;line-height:1.55}
-  .note{font-size:12px;color:#6f6788;max-width:520px;line-height:1.6}
+  .note{font-size:12px;color:#6f6788;max-width:540px;line-height:1.7;margin:0 auto}
+  .support{display:flex;flex-direction:column;align-items:center;gap:12px;width:min(620px,100%)}
+  .support h3{margin:0;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#8a82a6;font-weight:700}
+  .browsers{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+  .browsers .b{display:inline-flex;align-items:center;gap:7px;padding:8px 15px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:13px;font-weight:600;color:#ded7ee}
+  .browsers .bi{font-size:16px;line-height:1}
   .badge{display:inline-block;margin-top:6px;font-size:11px;color:#c084fc;border:1px solid rgba(192,132,252,.35);
          border-radius:999px;padding:3px 10px}
   footer{font-size:11.5px;color:#565070}
@@ -54,10 +64,20 @@
     </a>
   </div>
 
-  <p class="note">
-    Works on desktop and mobile. Your browser will ask for camera permission —
-    it must be allowed for the apps to work. On iPhone, use <b>Safari</b>; on Android, <b>Chrome</b>.
-  </p>
+  <div class="support">
+    <h3>Supported browsers</h3>
+    <div class="browsers">
+      <span class="b"><span class="bi">🦊</span>Firefox</span>
+      <span class="b"><span class="bi">🌐</span>Chrome</span>
+      <span class="b"><span class="bi">🧭</span>Safari</span>
+      <span class="b"><span class="bi">🔷</span>Edge</span>
+    </div>
+    <p class="note">
+      Works on <b>desktop and mobile</b>. Your browser will ask for camera permission —
+      it must be allowed for the apps to work.<br>
+      On iPhone/iPad use <b>Safari</b>; on Android use <b>Chrome</b>.
+    </p>
+  </div>
   <footer>Built with MediaPipe Tasks Vision + Three.js · no data leaves your device</footer>
 </body>
 </html>

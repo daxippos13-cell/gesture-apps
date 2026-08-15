@@ -8,6 +8,10 @@
 <meta name="theme-color" content="#000000"/>
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate"/>
 <meta http-equiv="Pragma" content="no-cache"/>
+<link rel="icon" href="favicon.ico" sizes="any"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<link rel="manifest" href="site.webmanifest"/>
 <title>呪術廻戦 — Cursed Technique</title>
 <style>
   :root{--cyan:#00f3ff;--red:#ff0033;--purple:#a855f7;--muted:#6b7280;--border:rgba(255,255,255,.12)}
@@ -132,7 +136,6 @@
   <div class="kanji">呪術廻戦</div>
   <div class="jp" id="titleJp">待機</div>
   <div class="en neutral" id="titleEn">NEUTRAL STATE</div>
-  <div style="margin-top:6px;font-size:10px;letter-spacing:.2em;color:#22d3ee" id="buildTag">–</div>
 </div>
 
 <div class="controls">
@@ -182,7 +185,7 @@
 
 <script type="module">
 /* ================= LOGGING ================= */
-const BUILD = "v9-mobile-2026-08-15";
+
 /* ---- device detection, declared FIRST (UI + renderer both need it) ---- */
 var IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent)
              || (navigator.maxTouchPoints > 1 && Math.min(screen.width,screen.height) < 820);
@@ -200,8 +203,12 @@ function log(m,c=""){const t=new Date().toLocaleTimeString();
   logEl.scrollTop=logEl.scrollHeight;console.log(m);}
 window.addEventListener("error",e=>log("JS error: "+e.message,"lg-err"));
 window.addEventListener("unhandledrejection",e=>log("Rejection: "+(e.reason?.message||e.reason),"lg-err"));
-log(`<b>BUILD ${BUILD}</b> · ${navigator.userAgent.includes("Firefox")?"Firefox":"other"} · secure: ${window.isSecureContext}`,"lg-ok");
-document.getElementById("buildTag").textContent = BUILD;
+const UA=navigator.userAgent;
+const BROWSER = /Firefox/.test(UA) ? "Firefox"
+              : /Edg\//.test(UA) ? "Edge"
+              : /Chrome|Chromium|CriOS/.test(UA) ? "Chrome"
+              : /Safari/.test(UA) ? "Safari" : "browser";
+log(`<b>${BROWSER}</b> · secure: ${window.isSecureContext}`,"lg-ok");
 
 /* ================= STATES ================= */
 const STATES = {

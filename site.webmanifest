@@ -1,0 +1,15 @@
+{
+  "name": "Gesture Apps",
+  "short_name": "Gestures",
+  "description": "Real-time hand-gesture web apps — Jujutsu Kaisen domain expansions and cat memes, running entirely in your browser.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07060d",
+  "theme_color": "#07060d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
